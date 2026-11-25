@@ -101,7 +101,7 @@ class ActaBrowsableAPIRenderer(BrowsableAPIRenderer):
         formulario = super().get_raw_data_form(data, view, method, request)
         if formulario and method == "POST":
             formulario.fields["_content"].initial = (
-                '{\n    "expediente": null,\n    "archivo_base64": ""\n}'
+                '{\n    "expediente": null,\n    "nombre_archivo": "acta.pdf",\n    "archivo_base64": ""\n}'
             )
         return formulario
 

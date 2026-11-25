@@ -401,7 +401,7 @@ class ValidadoresAPITests(TestCase):
             content_type="multipart/form-data",
         )
         self.assertEqual(respuesta.status_code, 400, respuesta.data)
-        self.assertIn("adjunte un PDF", str(respuesta.data["detail"]))
+        self.assertIn("adjunte un archivo", str(respuesta.data["detail"]))
         self.assertEqual(Acta.objects.count(), 0)
 
     def test_acta_raw_data_muestra_json_y_plantilla(self):
@@ -435,7 +435,7 @@ class ValidadoresAPITests(TestCase):
         )
         url = "/api/actas/"
         for contenido, mensaje in (("no-es-base64!", "Base64 válido"),
-                                   (base64.b64encode(b"no es pdf").decode(), "cabecera PDF")):
+                                   ("", "no puede estar vacío")):
             with self.subTest(contenido=contenido):
                 respuesta = self.client.post(url, {
                     "expediente": expediente.pk, "archivo_base64": contenido,

@@ -63,12 +63,13 @@ class Expediente(models.Model):
 
 def ruta_acta(instance, filename):
     # Un nombre aleatorio evita colisiones y no expone el nombre entregado por el usuario.
-    return f"actas/{instance.expediente_id}/{uuid4().hex}.pdf"
+    extension = Path(filename).suffix
+    return f"actas/{instance.expediente_id}/{uuid4().hex}{extension}"
 
 
 class Acta(models.Model):
     expediente = models.OneToOneField(Expediente, on_delete=models.CASCADE, related_name="acta")
-    archivo = models.FileField(upload_to=ruta_acta)
+    archivo = models.FileField(upload_to=ruta_acta, max_length=500)
     nombre_original = models.CharField(max_length=255)
     fecha_carga = models.DateTimeField(auto_now_add=True)
     cargada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)

@@ -32,7 +32,7 @@ FORMATOS_CUENTA = {
 
 FORMATOS_ACTA = {
     "expediente": FORMATO_EXPEDIENTE_ID,
-    "archivo_base64": "Ingrese el contenido Base64 del PDF entre comillas.",
+    "archivo_base64": "Ingrese el contenido Base64 del archivo entre comillas.",
 }
 
 FORMATOS_COLEGIATURA = {

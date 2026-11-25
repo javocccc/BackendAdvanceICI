@@ -106,9 +106,9 @@ class ExpedienteAPITests(TestCase):
             self.assertEqual(self.client.get(f"/api/actas/{respuesta.data['id']}/descargar/").status_code, 200)
             self.assertEqual(self.client.delete(f"/api/actas/{respuesta.data['id']}/").status_code, 403)
 
-    def test_rechaza_acta_contenido_invalido(self):
+    def test_rechaza_acta_vacia(self):
         self.client.force_authenticate(self.admin)
-        archivo = SimpleUploadedFile("acta.pdf", b"no-es-pdf", content_type="application/pdf")
+        archivo = SimpleUploadedFile("acta.pdf", b"", content_type="application/pdf")
         respuesta = self.client.post("/api/actas/", {"expediente": self.expediente.pk, "archivo": archivo}, format="multipart")
         self.assertEqual(respuesta.status_code, 400)
 

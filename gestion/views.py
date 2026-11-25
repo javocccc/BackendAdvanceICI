@@ -33,7 +33,7 @@ class ActaMultiPartParser(MultiPartParser):
             if "boundary" in str(error).lower():
                 raise ParseError(
                     "El cuerpo multipart/form-data no tiene un separador válido. "
-                    "Para cargar un acta, use el formulario y adjunte un PDF; "
+                    "Para cargar un acta, use el formulario y adjunte un archivo; "
                     "no pegue JSON en Raw data con este media type."
                 ) from error
             raise

@@ -336,22 +336,26 @@ class ActaSerializer(CamposJsonEsperadosMixin, serializers.ModelSerializer):
             "null": "Indique el ID del expediente al que pertenece el acta.",
         },
         "archivo": {
-            "null": "Adjunte un PDF o envíe archivo_base64 en JSON.",
-            "empty": "El PDF del acta no puede estar vacío.",
-            "max_length": "El nombre del PDF es demasiado largo.",
+            "null": "Adjunte un archivo o envíe archivo_base64 en JSON.",
+            "empty": "El archivo del acta no puede estar vacío.",
+            "max_length": "El nombre del archivo no puede superar 200 caracteres.",
         },
         "archivo_base64": {
-            "null": "Envíe el contenido Base64 del PDF como texto.",
-            "blank": "Envíe el contenido Base64 del PDF; no puede estar vacío.",
+            "null": "Envíe el contenido Base64 del archivo como texto.",
+            "blank": "Envíe el contenido Base64 del archivo; no puede estar vacío.",
         },
     }
     cargada_por = serializers.CharField(source="cargada_por.username", read_only=True)
-    archivo = serializers.FileField(required=False, error_messages={
-        "invalid": "Adjunte un archivo PDF real en el formulario; una URL o texto JSON no es un archivo.",
+    archivo = serializers.FileField(required=False, max_length=200, error_messages={
+        "invalid": "Adjunte un archivo real en el formulario; una URL o texto JSON no es un archivo.",
     })
     archivo_base64 = serializers.CharField(
         write_only=True, required=False,
-        help_text="Para Raw data con application/json: contenido Base64 del PDF, sin prefijo data:.",
+        help_text="Contenido Base64 del archivo, sin prefijo data:. Indique su nombre en nombre_archivo.",
+    )
+    nombre_archivo = serializers.CharField(
+        write_only=True, required=False, max_length=200,
+        help_text="Nombre original para cargas Base64, incluida la extensión si la tiene. Por compatibilidad se usa acta.pdf cuando se omite.",
     )
     expediente = serializers.PrimaryKeyRelatedField(
         queryset=Expediente.objects.all(),
@@ -363,17 +367,21 @@ class ActaSerializer(CamposJsonEsperadosMixin, serializers.ModelSerializer):
 
     class Meta:
         model = Acta
-        fields = ["id", "expediente", "archivo", "archivo_base64", "nombre_original", "fecha_carga", "cargada_por"]
+        fields = ["id", "expediente", "archivo", "archivo_base64", "nombre_archivo", "nombre_original", "fecha_carga", "cargada_por"]
         read_only_fields = ["nombre_original", "fecha_carga", "cargada_por"]
 
     def validate_archivo(self, archivo):
-        if not archivo.name.lower().endswith(".pdf") or archivo.size == 0 or archivo.size >= 10 * 1024 * 1024:
-            raise serializers.ValidationError("El acta debe ser un PDF no vacío de menos de 10 MB.")
-        cabecera = archivo.read(5)
-        archivo.seek(0)
-        if cabecera != b"%PDF-":
-            raise serializers.ValidationError("El archivo no tiene una cabecera PDF válida.")
+        self.validate_nombre_archivo(archivo.name)
+        if archivo.size == 0 or archivo.size >= 10 * 1024 * 1024:
+            raise serializers.ValidationError("El acta debe ser un archivo no vacío de menos de 10 MB.")
         return archivo
+
+    def validate_nombre_archivo(self, nombre):
+        if (not nombre.strip() or len(nombre) > 200 or nombre in {".", ".."}
+                or any(c in nombre for c in "/\\")
+                or any(ord(c) < 32 or ord(c) == 127 for c in nombre)):
+            raise serializers.ValidationError("Indique un nombre de archivo de hasta 200 caracteres, sin carpetas ni caracteres de control.")
+        return nombre
 
     def validate_expediente(self, expediente):
         existentes = Acta.objects.filter(expediente=expediente)
@@ -385,6 +393,9 @@ class ActaSerializer(CamposJsonEsperadosMixin, serializers.ModelSerializer):
 
     def validate(self, attrs):
         codificado = attrs.pop("archivo_base64", None)
+        nombre = attrs.pop("nombre_archivo", None)
+        if nombre is not None and codificado is None:
+            raise serializers.ValidationError({"nombre_archivo": "Use nombre_archivo solamente junto con archivo_base64."})
         if "archivo" in attrs and codificado is not None:
             raise serializers.ValidationError({
                 "archivo_base64": "Envíe solo archivo o archivo_base64, no ambos."
@@ -392,20 +403,20 @@ class ActaSerializer(CamposJsonEsperadosMixin, serializers.ModelSerializer):
         if codificado is not None:
             limite = 10 * 1024 * 1024
             if len(codificado) > 4 * ((limite + 2) // 3):
-                raise serializers.ValidationError({"archivo_base64": "El PDF debe ser menor de 10 MB."})
+                raise serializers.ValidationError({"archivo_base64": "El archivo debe ser menor de 10 MB."})
             try:
                 contenido = base64.b64decode(codificado, validate=True)
             except (binascii.Error, ValueError) as error:
                 raise serializers.ValidationError({
-                    "archivo_base64": "Ingrese Base64 válido del PDF, sin prefijo data:."
+                    "archivo_base64": "Ingrese Base64 válido del archivo, sin prefijo data:."
                 }) from error
             try:
-                attrs["archivo"] = self.validate_archivo(ContentFile(contenido, name="acta.pdf"))
+                attrs["archivo"] = self.validate_archivo(ContentFile(contenido, name=nombre or "acta.pdf"))
             except serializers.ValidationError as error:
                 raise serializers.ValidationError({"archivo_base64": error.detail}) from error
         if self.instance is None and "archivo" not in attrs:
             raise serializers.ValidationError({
-                "archivo": "Adjunte un PDF o envíe archivo_base64 en JSON."
+                "archivo": "Adjunte un archivo o envíe archivo_base64 en JSON."
             })
         return attrs
 
