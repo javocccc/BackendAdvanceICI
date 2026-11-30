@@ -22,6 +22,7 @@ from .mensajes_validacion import (
 )
 from .models import Acta, CambioColegiatura, ConfiguracionSistema, DocumentoExpediente, Expediente, PerfilUsuario, RegistroAuditoria
 from .rut import normalizar_rut
+from .integracion import ActaResumenSerializer, CambioResumenSerializer
 
 
 class CamposJsonEsperadosMixin:
@@ -221,6 +222,8 @@ class PerfilUsuarioSerializer(serializers.ModelSerializer):
 
 
 class ExpedienteSerializer(CamposJsonEsperadosMixin, serializers.ModelSerializer):
+    acta = ActaResumenSerializer(read_only=True)
+    historial_colegiatura = CambioResumenSerializer(many=True, read_only=True)
     mensajes_campos = {
         "nombre": mensajes_texto("el nombre del estudiante", 180),
         "rut": mensajes_texto("el RUT del estudiante", 12),
@@ -294,7 +297,7 @@ class ExpedienteSerializer(CamposJsonEsperadosMixin, serializers.ModelSerializer
             "id", "nombre", "rut", "anio_egreso", "semestre_egreso", "fecha_examen",
             "nota_examen", "profesor_guia", "informante_1", "informante_2",
             "informante_adicional", "colegiatura", "fecha_colegiatura",
-            "estudiante", "acta_id", "creado_por",  "fecha_creacion","fecha_actualizacion",
+            "estudiante", "acta_id", "acta", "historial_colegiatura", "creado_por", "fecha_creacion", "fecha_actualizacion",
         ]
         read_only_fields = ["colegiatura", "fecha_colegiatura"]
 

@@ -117,6 +117,8 @@ class CambiarClaveView(generics.GenericAPIView):
             raise ValidationError({"clave_actual": "La contraseña actual no coincide."})
         usuario.set_password(datos.validated_data["clave_nueva"])
         usuario.save(update_fields=["password"])
+        from rest_framework.authtoken.models import Token
+        Token.objects.filter(user=usuario).delete()
         update_session_auth_hash(request, usuario)
         return Response({"detalle": "Contraseña actualizada."})
 
