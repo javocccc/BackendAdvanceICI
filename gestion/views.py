@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 
 from .documentos import MAX_ARCHIVOS, validar_documento
+from .integracion import ConsultaSerializer
 from .formato_raw import (
     ActaBrowsableAPIRenderer, AdjuntosMultiPartParser, CargaMasivaBrowsableAPIRenderer,
     JSONActaParser, JSONCargaMasivaParser, JSONColegiaturaParser, JSONExpedienteParser,
@@ -37,6 +38,16 @@ class ActaMultiPartParser(MultiPartParser):
                     "no pegue JSON en Raw data con este media type."
                 ) from error
             raise
+
+
+class ConsultasView(generics.GenericAPIView):
+    def get_permissions(self):
+        from .cuentas import EsAdministradorActivo
+        return [EsAdministradorActivo()]
+
+    def get(self, request):
+        registros = RegistroAuditoria.objects.filter(accion="consulta").select_related("usuario").order_by("-fecha")[:100]
+        return Response(ConsultaSerializer(registros, many=True).data)
 
 
 class ActaViewSet(viewsets.ModelViewSet):
@@ -98,7 +109,7 @@ class ExpedienteViewSet(viewsets.ModelViewSet):
             return Expediente.objects.none()
         if perfil.rol == PerfilUsuario.Rol.ESTUDIANTE:
             return Expediente.objects.filter(pk=perfil.expediente_id)
-        return Expediente.objects.all()
+        return Expediente.objects.select_related("acta", "creado_por", "perfil_estudiante").prefetch_related("historial_colegiatura__usuario")
 
     def perform_create(self, serializer):
         expediente = serializer.save(creado_por=self.request.user)
@@ -107,6 +118,9 @@ class ExpedienteViewSet(viewsets.ModelViewSet):
         )
 
     def perform_update(self, serializer):
+        # La colegiatura usa su propia acción para conservar historial y permisos.
+        if "colegiatura" in serializer.validated_data or "fecha_colegiatura" in serializer.validated_data:
+            raise ValidationError("Use la acción colegiatura para cambiar ese estado.")
         expediente = serializer.save()
         RegistroAuditoria.objects.create(
             expediente=expediente, usuario=self.request.user, accion="edicion", detalles="Expediente editado"
@@ -152,6 +166,13 @@ class ExpedienteViewSet(viewsets.ModelViewSet):
         if request.user.perfil.rol == PerfilUsuario.Rol.ESTUDIANTE:
             raise PermissionDenied("El historial de auditoría es interno.")
         return Response(RegistroAuditoriaSerializer(expediente.auditoria.all(), many=True).data)
+
+    @action(detail=True, methods=["post"], url_path="consulta")
+    def registrar_consulta(self, request, pk=None):
+        expediente = self.get_object()
+        RegistroAuditoria.objects.create(expediente=expediente, usuario=request.user,
+                                        accion="consulta", detalles="Consulta de expediente")
+        return Response(status=204)
 
     @action(
         detail=True, methods=["get", "post"], url_path="documentos",

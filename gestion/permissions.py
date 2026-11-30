@@ -12,12 +12,14 @@ class PermisoExpediente(BasePermission):
             return False
         if request.method in SAFE_METHODS:
             return True
+        if getattr(view, "action", "") == "registrar_consulta":
+            return True
         return perfil.rol in (PerfilUsuario.Rol.ADMINISTRADOR, PerfilUsuario.Rol.COORDINADOR)
 
     def has_object_permission(self, request, view, obj):
         perfil = request.user.perfil
         if perfil.rol == PerfilUsuario.Rol.ESTUDIANTE:
-            return request.method in SAFE_METHODS and perfil.expediente_id == obj.id
+            return (request.method in SAFE_METHODS or getattr(view, "action", "") == "registrar_consulta") and perfil.expediente_id == obj.id
         return True
 class PermisoActa(PermisoExpediente):
     def has_object_permission(self, request, view, obj):
