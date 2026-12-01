@@ -34,7 +34,7 @@ class ExpedienteAPITests(TestCase):
         self.client = APIClient()
 
     def test_anonimo_no_puede_leer(self):
-        self.assertEqual(self.client.get("/api/expedientes/").status_code, 403)
+        self.assertEqual(self.client.get("/api/expedientes/").status_code, 401)
 
     def test_estudiante_solo_lee_su_expediente(self):
         self.client.force_authenticate(self.estudiante)
@@ -140,4 +140,3 @@ class ExpedienteAPITests(TestCase):
         respuesta = self.client.put("/api/estado/", {"mantenimiento": True, "mensaje": "Pausa"})
         self.assertEqual(respuesta.status_code, 200, respuesta.data)
         self.assertTrue(respuesta.data["mantenimiento"])
-
