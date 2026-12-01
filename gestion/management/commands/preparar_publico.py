@@ -10,13 +10,16 @@ class Command(BaseCommand):
     help = "Crea una cuenta administradora inicial desde variables privadas; conserva cuentas existentes."
 
     def handle(self, *args, **options):
+        usuarios = get_user_model()
+        # Una edición del correo o contraseña no debe recrear el administrador inicial.
+        if usuarios.objects.filter(is_superuser=True).exists():
+            return
         email = os.environ.get("INITIAL_ADMIN_EMAIL", "").strip().lower()
         password = os.environ.get("INITIAL_ADMIN_PASSWORD", "")
         if not email or not password:
             if get_user_model().objects.filter(is_superuser=True).exists():
                 return
             raise CommandError("Configure INITIAL_ADMIN_EMAIL e INITIAL_ADMIN_PASSWORD en el alojamiento.")
-        usuarios = get_user_model()
         if usuarios.objects.filter(email__iexact=email).exists():
             return
         usuario = usuarios(username=email, email=email, is_superuser=True, is_staff=True)
