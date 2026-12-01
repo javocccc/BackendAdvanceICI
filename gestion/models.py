@@ -129,3 +129,10 @@ class ConfiguracionSistema(models.Model):
     def __str__(self):
         return "Estado de Advance ICI"
 
+
+class ArchivoPersistente(models.Model):
+    nombre = models.CharField(max_length=255, unique=True)
+    contenido = models.BinaryField()
+    tamano = models.PositiveIntegerField()
+    creado = models.DateTimeField(auto_now_add=True)
+

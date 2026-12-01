@@ -1,7 +1,7 @@
 import os
 import secrets
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -84,11 +84,26 @@ if os.environ.get("DB_ENGINE", "mysql") == "mysql":
     }}
     if os.environ.get("MYSQL_SSL_CA"):
         DATABASES["default"]["OPTIONS"]["ssl"] = {"ca": os.environ["MYSQL_SSL_CA"]}
+elif os.environ.get("DB_ENGINE") == "postgresql":
+    conexion = urlsplit(os.environ.get("DATABASE_URL", ""))
+    if conexion.scheme not in ("postgres", "postgresql") or not conexion.hostname or not conexion.path.strip("/"):
+        raise RuntimeError("Configure DATABASE_URL para PostgreSQL.")
+    DATABASES = {"default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(conexion.path.lstrip("/")),
+        "USER": unquote(conexion.username or ""),
+        "PASSWORD": unquote(conexion.password or ""),
+        "HOST": conexion.hostname,
+        "PORT": conexion.port or 5432,
+        "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {"sslmode": os.environ.get("PGSSLMODE", "require"), "connect_timeout": 10},
+    }}
 elif os.environ.get("DB_ENGINE") == "sqlite":
     # Alternativa explícita para pruebas rápidas; nunca se cambia de motor por un error.
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 else:
-    raise RuntimeError("DB_ENGINE debe ser mysql o sqlite.")
+    raise RuntimeError("DB_ENGINE debe ser mysql, postgresql o sqlite.")
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -103,6 +118,12 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = Path(os.environ.get("DJANGO_MEDIA_ROOT", BASE_DIR / "media"))
+if os.environ.get("DJANGO_FILE_STORAGE", "filesystem") == "database":
+    # En Render gratuito el disco se pierde al reiniciar; las actas persisten en PostgreSQL.
+    STORAGES = {
+        "default": {"BACKEND": "gestion.storage.AlmacenamientoBaseDatos"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
 # Un archivo de 10 MB codificado en Base64 ocupa cerca de 14 MB en una petición JSON.
 DATA_UPLOAD_MAX_MEMORY_SIZE = 15 * 1024 * 1024
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
