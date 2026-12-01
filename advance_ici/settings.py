@@ -146,7 +146,8 @@ REST_FRAMEWORK = {
 
 API_TOKEN_HOURS = int(os.environ.get("API_TOKEN_HOURS", "8"))
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "")
-EMAIL_BACKEND = os.environ.get("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+EMAIL_BACKEND = os.environ.get("DJANGO_EMAIL_BACKEND", "gestion.email_backend.BrevoEmailBackend" if BREVO_API_KEY else "django.core.mail.backends.smtp.EmailBackend")
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
