@@ -3,6 +3,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+from .limites import ANIO_EGRESO_MAX, ANIO_EGRESO_MIN, FECHA_EXAMEN_MAX, FECHA_EXAMEN_MIN, MENSAJE_FECHA_EXAMEN
 
 
 class PerfilUsuario(models.Model):
@@ -33,9 +34,12 @@ class Expediente(models.Model):
     rut = models.CharField(max_length=12, unique=True, validators=[
         RegexValidator(r"^\d{1,2}\.\d{3}\.\d{3}-[\dK]$", "Use el formato 12.345.678-5.")
     ])
-    anio_egreso = models.PositiveSmallIntegerField(validators=[MinValueValidator(2020), MaxValueValidator(2050)])
+    anio_egreso = models.PositiveSmallIntegerField(validators=[MinValueValidator(ANIO_EGRESO_MIN), MaxValueValidator(ANIO_EGRESO_MAX)])
     semestre_egreso = models.PositiveSmallIntegerField(choices=[(1, "Primer semestre"), (2, "Segundo semestre")])
-    fecha_examen = models.DateField()
+    fecha_examen = models.DateField(validators=[
+        MinValueValidator(FECHA_EXAMEN_MIN, message=MENSAJE_FECHA_EXAMEN),
+        MaxValueValidator(FECHA_EXAMEN_MAX, message=MENSAJE_FECHA_EXAMEN),
+    ])
     nota_examen = models.DecimalField(
         max_digits=2, decimal_places=1, null=True, blank=True,
         validators=[MinValueValidator(1), MaxValueValidator(7)],

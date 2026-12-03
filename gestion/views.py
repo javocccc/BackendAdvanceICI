@@ -62,7 +62,7 @@ class ActaViewSet(viewsets.ModelViewSet):
         if not perfil or not perfil.activo:
             return Acta.objects.none()
         if perfil.rol == PerfilUsuario.Rol.ESTUDIANTE:
-            return Acta.objects.filter(expediente_id=perfil.expediente_id).order_by("-fecha_carga", "-id")
+            return Acta.objects.filter(expediente_id=perfil.expediente_id).order_by("-fecha_carga", "-id") if perfil.expediente_id else Acta.objects.none()
         return Acta.objects.all().order_by("-fecha_carga", "-id")
 
     def perform_create(self, serializer):
@@ -108,7 +108,7 @@ class ExpedienteViewSet(viewsets.ModelViewSet):
         if not perfil or not perfil.activo:
             return Expediente.objects.none()
         if perfil.rol == PerfilUsuario.Rol.ESTUDIANTE:
-            return Expediente.objects.filter(pk=perfil.expediente_id)
+            return Expediente.objects.filter(pk=perfil.expediente_id) if perfil.expediente_id else Expediente.objects.none()
         return Expediente.objects.select_related("acta", "creado_por", "perfil_estudiante").prefetch_related("historial_colegiatura__usuario")
 
     def perform_create(self, serializer):

@@ -10,7 +10,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.validators import EmailValidator, MaxLengthValidator, MinLengthValidator
+from django.core.validators import EmailValidator, MaxLengthValidator, MinLengthValidator, MaxValueValidator, MinValueValidator
 from django.db import transaction
 from rest_framework import serializers
 
@@ -23,6 +23,7 @@ from .mensajes_validacion import (
 from .models import Acta, CambioColegiatura, ConfiguracionSistema, DocumentoExpediente, Expediente, PerfilUsuario, RegistroAuditoria
 from .rut import normalizar_rut
 from .integracion import ActaResumenSerializer, CambioResumenSerializer
+from .limites import ANIO_EGRESO_MAX, ANIO_EGRESO_MIN, FECHA_EXAMEN_MAX, FECHA_EXAMEN_MIN, MENSAJE_FECHA_EXAMEN
 
 
 class CamposJsonEsperadosMixin:
@@ -252,11 +253,11 @@ class ExpedienteSerializer(CamposJsonEsperadosMixin, serializers.ModelSerializer
     # La normalización se realiza antes de validar el formato y la unicidad del RUT.
     rut = serializers.CharField(max_length=12)
     anio_egreso = serializers.IntegerField(
-        min_value=2020, max_value=2050,
+        min_value=ANIO_EGRESO_MIN, max_value=ANIO_EGRESO_MAX,
         error_messages={
             "invalid": FORMATO_ANIO_EGRESO,
-            "min_value": "El año de egreso debe estar entre 2020 y 2050.",
-            "max_value": "El año de egreso debe estar entre 2020 y 2050.",
+            "min_value": FORMATO_ANIO_EGRESO,
+            "max_value": FORMATO_ANIO_EGRESO,
             "null": "Indique el año de egreso.",
         },
     )
@@ -269,6 +270,10 @@ class ExpedienteSerializer(CamposJsonEsperadosMixin, serializers.ModelSerializer
     )
     fecha_examen = serializers.DateField(
         input_formats=["%Y-%m-%d"], format="%Y-%m-%d",
+        validators=[
+            MinValueValidator(FECHA_EXAMEN_MIN, message=MENSAJE_FECHA_EXAMEN),
+            MaxValueValidator(FECHA_EXAMEN_MAX, message=MENSAJE_FECHA_EXAMEN),
+        ],
         error_messages={
             "invalid": FORMATO_FECHA_EXAMEN,
             "null": "Indique la fecha del examen en formato AAAA-MM-DD.",

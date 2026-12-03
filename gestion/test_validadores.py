@@ -29,11 +29,12 @@ class ValidadoresAPITests(TestCase):
 
     def test_rechaza_numeros_fuera_de_rango_y_fechas_invalidas(self):
         casos = [
-            ("anio_egreso", -1), ("anio_egreso", 2019), ("anio_egreso", 2051),
+            ("anio_egreso", -1), ("anio_egreso", 2007), ("anio_egreso", 2101),
             ("semestre_egreso", 0), ("semestre_egreso", 3),
             ("nota_examen", "-1.0"), ("nota_examen", "0.0"),
             ("nota_examen", "7.1"), ("nota_examen", "6.33"),
             ("fecha_examen", "2026-02-30"), ("fecha_examen", "10/11/2026"),
+            ("fecha_examen", "2007-12-31"), ("fecha_examen", "2101-01-01"),
         ]
         for campo, valor in casos:
             with self.subTest(campo=campo, valor=valor):
@@ -42,6 +43,24 @@ class ValidadoresAPITests(TestCase):
                 self.assertEqual(respuesta.status_code, 400, respuesta.data)
                 self.assertIn(campo, respuesta.data)
         self.assertEqual(Expediente.objects.count(), 0)
+
+    def test_egreso_y_examen_aceptan_ambos_extremos_de_2008_a_2100(self):
+        for anio, fecha in ((2008, "2008-01-01"), (2100, "2100-12-31")):
+            with self.subTest(anio=anio, fecha=fecha):
+                respuesta = self.client.post("/api/expedientes/", {
+                    **self.expediente_valido, "anio_egreso": anio, "fecha_examen": fecha,
+                }, format="json")
+                self.assertEqual(respuesta.status_code, 201, respuesta.data)
+                expediente = Expediente.objects.get(pk=respuesta.data["id"])
+                self.assertEqual(expediente.anio_egreso, anio)
+                self.assertEqual(expediente.fecha_examen.isoformat(), fecha)
+                expediente.full_clean()
+                self.assertEqual(self.client.patch(f"/api/expedientes/{expediente.pk}/", {
+                    "fecha_examen": "2101-01-01", "anio_egreso": 2101,
+                }, format="json").status_code, 400)
+                expediente.refresh_from_db()
+                self.assertEqual(expediente.fecha_examen.isoformat(), fecha)
+                expediente.delete()
 
     def test_raw_json_explica_sintaxis_y_valores_invalidos_de_expediente(self):
         casos = (

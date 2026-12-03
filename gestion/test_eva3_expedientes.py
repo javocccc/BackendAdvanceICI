@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
-from .models import Expediente, RegistroAuditoria
+from .models import Acta, DocumentoExpediente, Expediente, RegistroAuditoria
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -43,6 +43,26 @@ class ExpedientesIntegradosTests(TestCase):
         self.assertEqual(self.api.post(f"/api/expedientes/{self.otro.pk}/consulta/").status_code, 404)
         self.assertEqual(self.api.patch(f"/api/expedientes/{self.expediente.pk}/", {"nombre": "Otro Nombre"}, format="json").status_code, 403)
         self.assertEqual(self.api.get("/api/consultas/").status_code, 403)
+
+    def test_estudiante_sin_expediente_no_recibe_datos_ajenos(self):
+        self.estudiante.perfil.expediente = None
+        self.estudiante.perfil.save()
+        acta = Acta.objects.create(expediente=self.expediente, archivo="actas/ajena.txt", nombre_original="ajena.txt")
+        documento = DocumentoExpediente.objects.create(expediente=self.expediente, archivo="documentos/ajeno.txt", nombre_original="ajeno.txt", tipo="txt", tamano=1)
+        self.como(self.estudiante)
+        self.assertIsNone(self.api.get("/api/auth/sesion/").data["expedienteId"])
+        self.assertEqual(self.api.get("/api/expedientes/").data["count"], 0)
+        self.assertEqual(self.api.get("/api/actas/").data["count"], 0)
+        for ruta in (
+            f"/api/expedientes/{self.expediente.pk}/",
+            f"/api/expedientes/{self.expediente.pk}/historial-colegiatura/",
+            f"/api/expedientes/{self.expediente.pk}/documentos/",
+            f"/api/actas/{acta.pk}/descargar/",
+            f"/api/documentos/{documento.pk}/descargar/",
+        ):
+            with self.subTest(ruta=ruta):
+                self.assertEqual(self.api.get(ruta).status_code, 404)
+        self.assertEqual(self.api.post(f"/api/expedientes/{self.expediente.pk}/consulta/").status_code, 404)
 
     def test_colegiatura_solo_administrador_e_historial_real(self):
         ruta = f"/api/expedientes/{self.expediente.pk}/colegiatura/"

@@ -1,4 +1,4 @@
-FORMATO_ANIO_EGRESO = "Ingrese un año de egreso entero entre 2020 y 2050."
+FORMATO_ANIO_EGRESO = "Ingrese un año de egreso entero entre 2008 y 2100."
 FORMATO_SEMESTRE_EGRESO = "El semestre de egreso debe ser 1 o 2."
 FORMATO_FECHA_EXAMEN = "Use una fecha válida en formato AAAA-MM-DD, por ejemplo 2026-11-10."
 FORMATO_NOTA_EXAMEN = "Ingrese una nota numérica entre 1,0 y 7,0 con un decimal."
